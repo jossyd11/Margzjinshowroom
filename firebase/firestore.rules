@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.get('admin', false) == true; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Catalog: public can read sellable products; only admins write.
+    match /products/{id} {
+      allow read: if resource.data.status in ['published', 'preorder', 'limited_drop', 'sold_out'] || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Orders: written ONLY by Cloud Functions (admin SDK bypasses rules). Customers read their own; admins read all.
+    match /orders/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.get('uid', null) == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Profiles and addresses: the owner only. Role fields can never be set from the client.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && !('admin' in request.resource.data) && !('role' in request.resource.data);
+      allow update: if isOwner(uid) && !('admin' in request.resource.data.diff(resource.data).affectedKeys()) && !('role' in request.resource.data.diff(resource.data).affectedKeys());
+      allow delete: if false;
+      match /addresses/{aid} { allow read, write: if isOwner(uid); }
+    }
+
+    match /config/{doc} { allow read: if true; allow write: if isAdmin(); }
+    match /coupons/{code} { allow read, write: if isAdmin(); }
+    match /subscribers/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /deliveryZones/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /drops/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /auditLog/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /inventoryMovements/{id} { allow read: if isAdmin(); allow write: if false; }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

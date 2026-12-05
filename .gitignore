@@ -1,0 +1,16 @@
+node_modules
+.next
+.data
+lib
+*.log
+.env
+.env.local
+.env.*.local
+functions/.env.local
+.firebase
+firebase-debug.log
+*.tsbuildinfo
+next-env.d.ts
+.data-smoke
+.smoke*
+*-debug.log

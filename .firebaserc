@@ -1,0 +1,1 @@
+{ "projects": { "default": "margzjin-dev", "dev": "margzjin-dev", "staging": "margzjin-staging", "prod": "margzjin-prod" } }
