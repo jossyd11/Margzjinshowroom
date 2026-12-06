@@ -1,0 +1,11 @@
+{
+  "note": "Rights: supplied by the brand owner. Confirm you own or license every image before launch.",
+  "images": [
+    { "file": "../originals/olive.jpg", "view": "front", "color": "Olive", "source": "brand supplied", "rights": "owner to confirm", "notes": "Relaxed straight leg, open hem, flat drawcord. Studio render/photo on white." },
+    { "file": "../originals/grey.jpg", "view": "front", "color": "Grey", "source": "brand supplied", "rights": "owner to confirm", "notes": "Black drawcord with metal tips." },
+    { "file": "../originals/camel.jpg", "view": "front", "color": "Camel", "source": "brand supplied", "rights": "owner to confirm", "notes": "" },
+    { "file": "../originals/pink-tiedye.jpg", "view": "front", "color": "Pink Tie-Dye", "source": "brand supplied", "rights": "owner to confirm", "notes": "No drawcord visible." },
+    { "file": "../originals/showroom-rack.jpg", "view": "stock rack", "color": "multiple", "source": "phone photo, 2026-12-01", "rights": "owner", "notes": "Shows burgundy, grey, camel, pink tie-dye, navy tie-dye, purple tie-dye, olive, pink, mint, light grey stock. Colors to add as variants." }
+  ],
+  "todo": ["back/side/detail shots", "measurements sheet (waist, hip, rise, inseam, leg opening)", "daylight color references"]
+}
