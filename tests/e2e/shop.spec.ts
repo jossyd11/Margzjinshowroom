@@ -5,6 +5,23 @@ const uniq = Date.now().toString(36);
 const main = (page: import("@playwright/test").Page) => page.locator("main");
 
 test.describe.serial("storefront", () => {
+  // Most tests start with a consent choice made, so the cookie notice does not cover the page.
+  test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!sessionStorage.getItem("mz-test-fresh")) localStorage.setItem("mz-consent", "denied"); }); });
+
+  test("cookie notice: shown until a choice is made, Decline loads no trackers, Accept is remembered", async ({ page }) => {
+    await page.addInitScript(() => { if (!sessionStorage.getItem("mz-cleared")) { localStorage.removeItem("mz-consent"); sessionStorage.setItem("mz-cleared", "1"); } sessionStorage.setItem("mz-test-fresh", "1"); });
+    const tracker: string[] = []; page.on("request", (r) => { if (/googletagmanager|facebook\.net|tiktok/.test(r.url())) tracker.push(r.url()); });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const banner = page.getByRole("dialog", { name: "Cookie notice" });
+    await expect(banner).toBeVisible(); expect(tracker, "no tracker before consent").toEqual([]);
+    await banner.getByRole("button", { name: "Decline" }).click(); await expect(banner).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("mz-consent"))).toBe("denied");
+    await page.reload({ waitUntil: "networkidle" }); await expect(banner).toHaveCount(0); expect(tracker).toEqual([]);
+    await page.evaluate(() => localStorage.removeItem("mz-consent")); await page.reload();
+    await page.getByRole("dialog", { name: "Cookie notice" }).getByRole("button", { name: "Accept" }).click();
+    expect(await page.evaluate(() => localStorage.getItem("mz-consent"))).toBe("granted");
+  });
+
   test("product page shows the sale price, slashed original and discount tag; color switches the image", async ({ page }) => {
     await page.goto("/product/relaxed-fleece-jogger");
     await expect(page.getByRole("heading", { name: "Relaxed Fleece Jogger" })).toBeVisible();

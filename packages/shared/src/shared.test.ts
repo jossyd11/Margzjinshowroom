@@ -55,3 +55,15 @@ describe("input schema", () => {
     expect(CreateOrderInputSchema.safeParse({ ...base, address: { ...base.address, state: "Narnia" } }).success).toBe(false);
   });
 });
+
+import { isInAppBrowser, isMobileBrowser } from "./index";
+describe("in-app browser detection", () => {
+  const ig = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21E236 Instagram 330.0.0.12.109 (iPhone14,5)";
+  const tt = "Mozilla/5.0 (Linux; Android 13; SM-A137F Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0 Mobile Safari/537.36 musical_ly_2023 BytedanceWebview/d8a21c6";
+  const fb = "Mozilla/5.0 (Linux; Android 12; TECNO KG5) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/450.0.0.38.108;]";
+  const chrome = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+  const safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+  it("flags Instagram, TikTok and Facebook in-app browsers", () => { for (const u of [ig, tt, fb]) expect(isInAppBrowser(u)).toBe(true); });
+  it("does not flag real browsers", () => { for (const u of [chrome, safari, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36", ""]) expect(isInAppBrowser(u)).toBe(false); });
+  it("detects mobile for the redirect fallback", () => { expect(isMobileBrowser(chrome)).toBe(true); expect(isMobileBrowser("Mozilla/5.0 (Windows NT 10.0) Chrome/124")).toBe(false); });
+});

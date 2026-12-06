@@ -66,7 +66,7 @@ npm run build -w functions
 | `AUTH_MODE` | `local` | `firebase` (then run `scripts/grant-admin.mjs` once) |
 | `PAYMENT_PROVIDER` | `mock` (refused when `NEXT_PUBLIC_APP_ENV=production`) | `remita` |
 
-Required in production: `SESSION_SECRET`, `CRON_SHARED_SECRET`, and the Firebase and Remita variables in `.env.example`.
+`NEXT_PUBLIC_*` variables are fixed at **build time** (set them in the build environment of each deployment, not just at runtime). Required in production: `SESSION_SECRET`, `CRON_SHARED_SECRET`, and the Firebase and Remita variables in `.env.example`.
 
 ## How payment safety works
 
