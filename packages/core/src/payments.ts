@@ -4,6 +4,8 @@ import type { Store } from "./store";
 import type { PaymentProvider } from "./providers";
 import { AppError } from "./errors";
 import { sendEmail, orderEmail } from "./email";
+import { custKey } from "./orders";
+import { releaseHold } from "./drops";
 
 const nowIso = () => new Date().toISOString();
 
@@ -71,8 +73,20 @@ export async function markPaid(store: Store, orderId: string, attemptId: string)
     const products = new Map<string, NonNullable<Awaited<ReturnType<typeof tx.getProduct>>>>();
     for (const l of o.lines) if (!products.has(l.productId)) { const p = await tx.getProduct(l.productId); if (p) products.set(p.id, p); }
     const coupon = o.couponCode ? await tx.getCoupon(o.couponCode) : undefined;
+    const drops = new Map<string, NonNullable<Awaited<ReturnType<typeof tx.getDrop>>>>();
+    for (const l of o.lines) if (l.dropId && !drops.has(l.dropId)) { const d = await tx.getDrop(l.dropId); if (d) drops.set(d.id, d); }
     // writes
     for (const l of o.lines) {
+      if (l.dropId) {
+        // Units were reserved when the order was created. If the hold lapsed, try to take them again.
+        const d = drops.get(l.dropId);
+        if (o.holdReleased) {
+          if (d && d.unitsLeft >= l.qty) { d.unitsLeft -= l.qty; d.perCustomer[custKey(o.customer.email)] = (d.perCustomer[custKey(o.customer.email)] ?? 0) + l.qty; }
+          else o.flags.push(`stock_shortage:${l.sku}`);
+        }
+        tx.addMovement({ id: randomUUID(), sku: l.sku, productId: l.productId, delta: -l.qty, reason: "drop_sale", orderId: o.id, at: t });
+        continue;
+      }
       const p = products.get(l.productId);
       if (!p) { o.flags.push(`missing_product:${l.productId}`); continue; }
       if (l.preorder && p.preorder) {
@@ -87,6 +101,9 @@ export async function markPaid(store: Store, orderId: string, attemptId: string)
       tx.addMovement({ id: randomUUID(), sku: l.sku, productId: l.productId, delta: -l.qty, reason: "sale", orderId: o.id, at: t });
     }
     for (const p of products.values()) tx.putProduct(p);
+    for (const d of drops.values()) tx.putDrop(d);
+    if (o.holdReleased) o.holdReleased = false;
+    delete o.holdExpiresAt;
     if (coupon) { coupon.used += 1; tx.putCoupon(coupon); }
     a.status = "successful"; a.updatedAt = t;
     o.status = "paid"; o.paidAt = t; o.updatedAt = t;
@@ -190,6 +207,7 @@ export async function reconcilePending(
         await store.transact(async (tx) => {
           const x = (await tx.getOrder(o.id))!;
           if (x.status !== "pending") return;
+          await releaseHold(tx, x);
           x.status = "cancelled"; x.updatedAt = now.toISOString();
           x.attempts.forEach((a) => { if (a.status !== "successful") a.status = "expired"; });
           x.history.push({ status: "cancelled", at: x.updatedAt, by: "system", note: "Unpaid after reconcile window" }); tx.putOrder(x);

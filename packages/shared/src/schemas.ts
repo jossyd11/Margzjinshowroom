@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NIGERIA_STATES } from "./nigeria";
+import { NIGERIA_STATES, LGAS } from "./nigeria";
 
 export const CATEGORIES = ["Joggers", "Track Suits", "Short Joggers", "Hoodies", "Hats"] as const;
 export const PRODUCT_STATUSES = ["draft", "published", "preorder", "limited_drop", "sold_out", "archived"] as const;
@@ -22,6 +22,27 @@ export const VariantSchema = z.object({
 });
 export type Variant = z.infer<typeof VariantSchema>;
 
+const Vec = z.string().regex(/^-?\d+(\.\d+)?m? -?\d+(\.\d+)?m? -?\d+(\.\d+)?m?$/, "expected 'x y z'");
+export const ModelSchema = z.object({
+  id: z.string(), glbPath: z.string(), usdzPath: z.string().optional(), poster: ImageRefSchema.optional(),
+  sizeBytes: z.number().int().nonnegative(), triangles: z.number().int().nonnegative(),
+  cameraOrbit: z.string().default("0deg 75deg 105%"), autoRotate: z.boolean().default(true),
+  hotspots: z.array(z.object({ label: z.string().min(1).max(40), position: Vec, normal: Vec.optional() })).max(8).default([]),
+  figure: z.object({ type: z.string(), heightCm: z.number().int().positive(), poseName: z.string().optional() }).optional(),
+  sizeWorn: z.string().optional(),
+  /** names of KHR_materials_variants found in the file */
+  variantNames: z.array(z.string()).default([]),
+  /** product color (or SKU) -> material variant name */
+  variantMap: z.record(z.string(), z.string()).default({}),
+  styleModels: z.array(z.string()).default([]),
+  /** true for stand-in assets that must be replaced before launch */
+  placeholder: z.boolean().optional(),
+});
+export type Model3D = z.infer<typeof ModelSchema>;
+
+export const SizeChartSchema = z.object({ columns: z.array(z.string()).min(2), rows: z.array(z.array(z.string())).min(1) });
+export type SizeChart = z.infer<typeof SizeChartSchema>;
+
 export const ProductSchema = z.object({
   id: z.string(), slug: z.string(), name: z.string().min(1), description: z.string(),
   category: z.enum(CATEGORIES), status: z.enum(PRODUCT_STATUSES),
@@ -31,6 +52,8 @@ export const ProductSchema = z.object({
   colorImages: z.record(z.string(), z.array(z.string())).default({}),
   colorHex: z.record(z.string(), z.string()).default({}),
   variants: z.array(VariantSchema).min(1),
+  models: z.array(ModelSchema).max(3).default([]),
+  sizeChart: SizeChartSchema.optional(),
   preorder: z.object({ cap: z.number().int().nonnegative(), sold: z.number().int().nonnegative(), shipDate: iso, policy: z.string().optional() }).optional(),
   createdAt: iso, updatedAt: iso,
 });
@@ -54,7 +77,7 @@ export const AddressSchema = z.object({
   landmark: z.string().trim().max(200).optional().default(""),
   lga: z.string().trim().min(2).max(100),
   state: z.enum(NIGERIA_STATES),
-});
+}).refine((a) => { const l = LGAS[a.state]; return !l || l.includes(a.lga); }, { path: ["lga"], message: "Choose an LGA that belongs to the selected state" });
 export type Address = z.infer<typeof AddressSchema>;
 
 /** Client may only send ids, quantities and a coupon code. Totals are rejected (.strict). */
@@ -76,10 +99,12 @@ export interface PaymentAttempt {
 }
 export interface OrderLine {
   productId: string; sku: string; name: string; color: string; size: string; qty: number;
-  unitPrice: number; originalPrice: number; discountPercent: number; image: ImageRef; preorder: boolean;
+  unitPrice: number; originalPrice: number; discountPercent: number; image: ImageRef; preorder: boolean; dropId?: string;
 }
 export interface Order {
-  id: string; status: import("./order-state").OrderStatus; createdAt: string; updatedAt: string; paidAt?: string;
+  id: string; uid?: string; status: import("./order-state").OrderStatus; createdAt: string; updatedAt: string; paidAt?: string;
+  /** limited-drop stock hold: units are reserved until this time unless payment is verified */
+  holdExpiresAt?: string; holdReleased?: boolean;
   customer: { name: string; email: string; phone: string }; address: Address;
   lines: OrderLine[]; subtotal: number; discount: number; couponCode?: string; deliveryFee: number; total: number;
   currency: "NGN"; isPreorder: boolean; shipDate?: string; newsletterOptIn: boolean;
@@ -88,3 +113,15 @@ export interface Order {
 }
 export interface Coupon { code: string; percent?: number; fixed?: number; minSubtotal?: number; active: boolean; expiresAt?: string; maxUses?: number; used: number }
 export interface Subscriber { email: string; consent: true; source: string; createdAt: string; unsubscribed?: boolean }
+
+export interface Drop {
+  id: string; productId: string; startAt: string; endAt: string;
+  totalUnits: number; unitsLeft: number; maxPerCustomer: number;
+  /** sha-based customer key -> units held or bought */
+  perCustomer: Record<string, number>;
+  notifiedAt?: string;
+}
+export interface Flags { preorders: boolean; drops: boolean }
+export const DEFAULT_FLAGS: Flags = { preorders: true, drops: true };
+export interface UserProfile { uid: string; email: string; name: string; phone?: string; createdAt: string; admin?: boolean; passwordHash?: string }
+export interface SavedAddress extends Address { id: string; label?: string }

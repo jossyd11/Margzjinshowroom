@@ -3,6 +3,7 @@ import Link from "next/link";
 import "./globals.css";
 import { CartProvider } from "@/components/cart";
 import { CartLink } from "@/components/CartLink";
+import { Analytics } from "@/components/Analytics";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { CATEGORIES } from "@margzjin/shared";
 
@@ -21,10 +22,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-NG">
       <body>
         <CartProvider>
+          <Analytics />
           <header className="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
             <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2">
               <Link href="/" className="font-display text-2xl font-bold tracking-widest">MARGZJIN</Link>
-              <nav className="flex items-center gap-2 text-sm"><Link href="/shop" className="inline-flex min-h-11 items-center px-2 font-semibold">Shop</Link><CartLink /></nav>
+              <nav className="flex items-center gap-2 text-sm"><Link href="/shop" className="inline-flex min-h-11 items-center px-2 font-semibold">Shop</Link><Link href="/drops" className="inline-flex min-h-11 items-center px-2 font-semibold">Drops</Link><Link href="/account" className="inline-flex min-h-11 items-center px-2 font-semibold">Account</Link><CartLink /></nav>
             </div>
           </header>
           <main className="mx-auto min-h-[70vh] max-w-6xl px-4 py-8">{children}</main>

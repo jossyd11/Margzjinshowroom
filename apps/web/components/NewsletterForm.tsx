@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 export function NewsletterForm({ source = "footer" }: { source?: string }) {
   const [state, setState] = useState<"idle" | "busy" | "ok" | "err">("idle");
   const [msg, setMsg] = useState("");
@@ -8,6 +9,7 @@ export function NewsletterForm({ source = "footer" }: { source?: string }) {
     const f = new FormData(e.currentTarget);
     const res = await fetch("/api/newsletter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: f.get("email"), consent: f.get("consent") === "on", source }) });
     const j = await res.json().catch(() => ({}));
+    if (res.ok) track("newsletter_signup", { source });
     setState(res.ok ? "ok" : "err"); setMsg(res.ok ? "You're on the list." : j.error ?? "Could not subscribe");
   }
   if (state === "ok") return <p role="status" className="font-medium">{msg}</p>;

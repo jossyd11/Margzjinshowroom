@@ -5,14 +5,9 @@ export const NIGERIA_STATES = [
 ] as const;
 export type NigeriaState = (typeof NIGERIA_STATES)[number];
 
-/**
- * LGA lists. TODO(data): only Lagos and FCT are filled in; for other states the form
- * falls back to a free-text LGA until the full 774-LGA dataset is loaded.
- */
-export const LGAS: Partial<Record<NigeriaState, string[]>> = {
-  Lagos: ["Agege","Ajeromi-Ifelodun","Alimosho","Amuwo-Odofin","Apapa","Badagry","Epe","Eti-Osa","Ibeju-Lekki","Ifako-Ijaiye","Ikeja","Ikorodu","Kosofe","Lagos Island","Lagos Mainland","Mushin","Ojo","Oshodi-Isolo","Shomolu","Surulere"],
-  FCT: ["Abaji","Bwari","Gwagwalada","Kuje","Kwali","Municipal Area Council"],
-};
+import { LGA_DATA } from "./lgas";
+/** All 774 LGAs by state (generated data file). */
+export const LGAS: Partial<Record<NigeriaState, string[]>> = LGA_DATA as Partial<Record<NigeriaState, string[]>>;
 
 /** Default delivery fees in kobo (placeholders; confirm with courier). Editable in the admin. */
 export const DEFAULT_DELIVERY_FEES: Record<string, number> = (() => {

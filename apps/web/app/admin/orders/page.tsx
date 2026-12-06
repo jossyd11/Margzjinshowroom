@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ORDER_STATUSES, formatNaira } from "@margzjin/shared";
 import { getStore } from "@/lib/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 
 export default async function Orders({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {

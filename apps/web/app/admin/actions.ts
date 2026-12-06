@@ -8,7 +8,8 @@ import sharp from "sharp";
 import { AppError, saveProductAdmin, saveCouponAdmin, updateOrderStatus, refundOrder, clearFlags, rateLimit } from "@margzjin/core";
 import { CATEGORIES, PRODUCT_STATUSES, NIGERIA_STATES, nairaToKobo, type ImageRef, type Product, type OrderStatus, type Variant } from "@margzjin/shared";
 import { getStore, getProviders } from "@/lib/server";
-import { checkPassword, startAdminSession, endAdminSession, requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
+import { processUpload } from "@/lib/uploads";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function go(p: string, msg?: string, kind: "ok" | "err" = "err"): never {
@@ -20,14 +21,6 @@ async function guard<T>(p: string, fn: () => Promise<T>): Promise<T> {
 const naira = (v: string) => (v === "" ? undefined : nairaToKobo(Number(v)));
 const isoOrUndef = (v: string) => (v ? new Date(v).toISOString() : undefined);
 const slugify = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
-
-// ---------- session ----------
-export async function login(f: FormData) {
-  if (!rateLimit("admin-login", 8, 60_000)) go("/admin/login", "Too many attempts. Wait a minute.");
-  if (!checkPassword(s(f, "password"))) go("/admin/login", "Wrong password");
-  await startAdminSession(); redirect("/admin");
-}
-export async function logout() { await endAdminSession(); redirect("/admin/login"); }
 
 // ---------- orders ----------
 export async function changeStatus(f: FormData) {
@@ -48,23 +41,6 @@ export async function reviewFlags(f: FormData) {
 }
 
 // ---------- images ----------
-const uploadsDir = () => path.join(process.env.DATA_DIR ?? path.join(process.cwd(), ".data"), "uploads");
-/** Validate type and size, strip EXIF (re-encode), cap width at 1600, make a blur placeholder. */
-async function processUpload(file: File, alt: string, color?: string): Promise<ImageRef> {
-  if (!file || file.size === 0) throw new AppError("invalid_input", "Choose an image file");
-  if (file.size > 8 * 1024 * 1024) throw new AppError("invalid_input", "Image is larger than 8 MB");
-  if (!alt.trim()) throw new AppError("invalid_input", "Alt text is required");
-  const buf = Buffer.from(await file.arrayBuffer());
-  let meta; try { meta = await sharp(buf).metadata(); } catch { throw new AppError("invalid_input", "That file is not a valid image"); }
-  if (!meta.format || !["jpeg", "png", "webp"].includes(meta.format)) throw new AppError("invalid_input", "Only JPEG, PNG or WebP images are allowed");
-  const id = randomUUID().slice(0, 8);
-  const base = sharp(buf).rotate().resize({ width: 1600, withoutEnlargement: true });
-  const out = await base.clone().jpeg({ quality: 82, mozjpeg: true }).toBuffer({ resolveWithObject: true });
-  const blur = await base.clone().resize(12).blur().webp({ quality: 40 }).toBuffer();
-  await fs.mkdir(uploadsDir(), { recursive: true });
-  await fs.writeFile(path.join(uploadsDir(), `${id}.jpg`), out.data);
-  return { id, path: `uploads/${id}.jpg`, alt: alt.trim(), width: out.info.width, height: out.info.height, blur: `data:image/webp;base64,${blur.toString("base64")}`, ...(color ? { color } : {}) };
-}
 function rebuildColorImages(p: Product): Product {
   const ci: Record<string, string[]> = {};
   for (const im of [p.mainImage, ...p.gallery]) if (im.color) (ci[im.color] ??= []).push(im.id);
@@ -96,6 +72,13 @@ export async function imageOp(f: FormData) {
 }
 
 // ---------- products ----------
+function parseSizeChart(text: string): { sizeChart?: { columns: string[]; rows: string[][] } } {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean); if (lines.length < 2) return {};
+  const cut = (l: string) => l.split(",").map((c) => c.trim());
+  const columns = cut(lines[0]!); const rows = lines.slice(1).map(cut);
+  if (columns.length < 2 || rows.some((r) => r.length !== columns.length)) throw new AppError("invalid_input", "Size chart: every row needs the same number of comma-separated values as the header");
+  return { sizeChart: { columns, rows } };
+}
 export async function createProduct(f: FormData) {
   const actor = await requireAdmin(); const name = s(f, "name");
   const colors = s(f, "colors").split(",").map((x) => x.trim()).filter(Boolean); const sizes = s(f, "sizes").split(",").map((x) => x.trim()).filter(Boolean);
@@ -109,7 +92,7 @@ export async function createProduct(f: FormData) {
     const variants: Variant[] = colors.flatMap((c) => sizes.map((z) => ({ sku: `${slugify(c).toUpperCase().slice(0, 4)}-${z.toUpperCase()}-${id.slice(0, 4).toUpperCase()}`, color: c, size: z, stock, price })));
     await saveProductAdmin(st, actor, rebuildColorImages({
       id, slug: id, name, description: s(f, "description"), category: s(f, "category") as Product["category"], status: "draft", details: [],
-      mainImage: main, gallery: [], colorImages: {}, colorHex: {}, variants, createdAt: now, updatedAt: now,
+      mainImage: main, gallery: [], colorImages: {}, colorHex: {}, models: [], variants, createdAt: now, updatedAt: now,
     }));
   });
   go(`/admin/products/${id}`, "Product created as a draft. Review it, then set status to Published.", "ok");
@@ -131,6 +114,7 @@ export async function saveProduct(f: FormData) {
     const next: Product = rebuildColorImages({
       ...prod, name: s(f, "name"), description: s(f, "description"), category: s(f, "category") as Product["category"], status,
       details: s(f, "details").split("\n").map((x) => x.trim()).filter(Boolean), variants, mainImage: alt(prod.mainImage), gallery: prod.gallery.map(alt),
+      ...parseSizeChart(s(f, "sizeChart")),
       ...(preCap !== "" ? { preorder: { cap: Math.max(0, Math.floor(Number(preCap))), sold: prod.preorder?.sold ?? 0, shipDate: isoOrUndef(s(f, "preShip")) ?? prod.preorder?.shipDate ?? new Date().toISOString(), policy: s(f, "prePolicy") || undefined } } : {}),
     });
     await saveProductAdmin(st, actor, next);
@@ -152,4 +136,76 @@ export async function saveDelivery(f: FormData) {
   for (const st of NIGERIA_STATES) { const v = naira(s(f, `fee_${st}`)); if (v == null) go("/admin/delivery", `Missing fee for ${st}`); fees[st] = v; }
   const store = await getStore(); await store.setDeliveryFees(fees); await store.addAudit({ actor, action: "delivery.save", target: "deliveryFees" });
   go("/admin/delivery", "Delivery fees saved", "ok");
+}
+
+// ---------- drops & settings ----------
+import { saveDropAdmin, inspectGlb, matchVariants, validateGlbDeep } from "@margzjin/core";
+import { modelsDir } from "@/lib/uploads";
+import { ModelSchema } from "@margzjin/shared";
+
+export async function saveDrop(f: FormData) {
+  const actor = await requireAdmin(); const p = "/admin/drops";
+  await guard(p, async () => {
+    const st = await getStore(); const productId = s(f, "productId");
+    const drop = await saveDropAdmin(st, actor, {
+      id: s(f, "id") || slugify(`${productId}-${new Date().toISOString().slice(0, 10)}`), productId,
+      startAt: new Date(s(f, "startAt")).toISOString(), endAt: new Date(s(f, "endAt")).toISOString(),
+      totalUnits: Number(s(f, "totalUnits")), maxPerCustomer: Number(s(f, "maxPerCustomer")),
+    });
+    const prod = (await st.getProduct(productId))!;
+    if (prod.status !== "limited_drop") await saveProductAdmin(st, actor, { ...prod, status: "limited_drop" });
+    return drop;
+  });
+  go(p, "Drop saved. The product is now a limited drop.", "ok");
+}
+export async function saveFlags(f: FormData) {
+  const actor = await requireAdmin(); const st = await getStore();
+  await st.setFlags({ preorders: f.get("preorders") === "on", drops: f.get("drops") === "on" });
+  await st.addAudit({ actor, action: "flags.save", target: "flags", detail: { preorders: f.get("preorders") === "on", drops: f.get("drops") === "on" } });
+  go("/admin/settings", "Saved", "ok");
+}
+
+// ---------- 3D models ----------
+export async function uploadModel(f: FormData) {
+  const actor = await requireAdmin(); const id = s(f, "id"); const p = `/admin/products/${id}/models`;
+  await guard(p, async () => {
+    const st = await getStore(); const prod = await st.getProduct(id); if (!prod) throw new AppError("not_found", "Product not found", 404);
+    if (prod.models.length >= 3) throw new AppError("invalid_input", "At most 3 models per product");
+    const file = f.get("glb") as File; if (!file || file.size === 0) throw new AppError("invalid_input", "Choose a .glb file");
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const report = inspectGlb(buf); if (!report.ok || !report.info) throw new AppError("invalid_input", `Model rejected: ${report.errors.join("; ")}`);
+    const deep = await validateGlbDeep(buf); if (deep.length) throw new AppError("invalid_input", `Model rejected by the glTF validator: ${deep.join("; ")}`);
+    const mid = randomUUID().slice(0, 8);
+    await fs.mkdir(modelsDir(), { recursive: true }); await fs.writeFile(path.join(modelsDir(), `${mid}.glb`), buf);
+    const colors = [...new Set(prod.variants.map((v) => v.color))];
+    const m = matchVariants(report.info.variantNames, colors);
+    const model = ModelSchema.parse({ id: mid, glbPath: `m/${mid}.glb`, sizeBytes: report.info.sizeBytes, triangles: report.info.triangles, variantNames: report.info.variantNames, variantMap: m.map });
+    await saveProductAdmin(st, actor, { ...prod, models: [...prod.models, model] });
+    await st.addAudit({ actor, action: "model.upload", target: `${id}/${mid}`, detail: { warnings: report.warnings, ...m } });
+  });
+  go(p, "Model uploaded and validated. Set the camera, hotspots and fit note, then preview each color.", "ok");
+}
+export async function saveModel(f: FormData) {
+  const actor = await requireAdmin(); const id = s(f, "id"); const mid = s(f, "modelId"); const p = `/admin/products/${id}/models`;
+  await guard(p, async () => {
+    const st = await getStore(); const prod = (await st.getProduct(id))!; const cur = prod.models.find((m) => m.id === mid); if (!cur) throw new AppError("not_found", "Model not found", 404);
+    const hotspots = s(f, "hotspots").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [label, position, normal] = l.split("|").map((x) => x.trim()); return { label: label ?? "", position: position ?? "", ...(normal ? { normal } : {}) }; });
+    const height = Number(s(f, "figureHeight"));
+    const colors = [...new Set(prod.variants.map((v) => v.color))];
+    const variantMap: Record<string, string> = {};
+    for (const c of colors) { const v = s(f, `vm_${c}`); if (v) variantMap[c] = v; }
+    const parsed = ModelSchema.safeParse({
+      ...cur, cameraOrbit: s(f, "cameraOrbit") || cur.cameraOrbit, autoRotate: f.get("autoRotate") === "on", hotspots, variantMap, sizeWorn: s(f, "sizeWorn") || undefined,
+      figure: height > 0 ? { type: s(f, "figureType") || "mannequin", heightCm: Math.round(height), poseName: s(f, "pose") || undefined } : undefined,
+      placeholder: f.get("placeholder") === "on" ? true : undefined,
+    });
+    if (!parsed.success) throw new AppError("invalid_input", parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+    await saveProductAdmin(st, actor, { ...prod, models: prod.models.map((m) => (m.id === mid ? parsed.data : m)) });
+  });
+  go(p, "Model saved", "ok");
+}
+export async function deleteModel(f: FormData) {
+  const actor = await requireAdmin(); const id = s(f, "id"); const mid = s(f, "modelId"); const p = `/admin/products/${id}/models`;
+  await guard(p, async () => { const st = await getStore(); const prod = (await st.getProduct(id))!; await saveProductAdmin(st, actor, { ...prod, models: prod.models.filter((m) => m.id !== mid) }); });
+  go(p, "Model removed", "ok");
 }

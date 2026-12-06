@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { NIGERIA_STATES, LGAS, formatNaira, NG_PHONE, type NigeriaState } from "@margzjin/shared";
+import { useEffect, useState } from "react";
+import { track } from "@/lib/analytics";
+import { StateLga } from "@/components/StateLga";
+import { formatNaira, NG_PHONE } from "@margzjin/shared";
 import { useCart } from "@/components/cart";
 import { useQuote } from "@/components/useQuote";
 
@@ -13,7 +15,10 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
-  const lgas = state ? LGAS[state as NigeriaState] : undefined;
+  const [me, setMe] = useState<{ user: { email: string; name: string; phone?: string } | null; addresses: any[] } | null>(null);
+  const [saved, setSaved] = useState<any>(null);
+  useEffect(() => { fetch("/api/account/me").then((r) => r.json()).then(setMe).catch(() => undefined); }, []);
+  useEffect(() => { if (quote) track("begin_checkout", { value: quote.subtotal, items: quote.lines.length }); }, [quote?.subtotal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setErr(undefined);
@@ -36,25 +41,23 @@ export default function Checkout() {
     } catch { setErr("Network problem. Check your connection and try again."); setBusy(false); }
   }
 
+  if (!me) return <p className="py-16 text-center text-muted" role="status">Loading checkout...</p>;
   if (ready && items.length === 0) return <div className="py-16 text-center"><p>Your cart is empty.</p><Link href="/shop" className="btn mt-4">Shop</Link></div>;
   return (
     <div className="grid gap-10 md:grid-cols-[1fr_380px]">
       <form onSubmit={submit} className="space-y-6" noValidate={false}>
         <h1 className="font-display text-3xl">Checkout</h1>
         <fieldset className="space-y-3"><legend className="mb-2 font-semibold">Contact</legend>
-          <div><label className="label" htmlFor="email">Email (for your receipt and tracking)</label><input id="email" name="email" type="email" required autoComplete="email" className="input" /></div>
+          <div><label className="label" htmlFor="email">Email (for your receipt and tracking)</label><input id="email" name="email" type="email" required autoComplete="email" defaultValue={me?.user?.email} className="input" /></div>
         </fieldset>
-        <fieldset className="space-y-3"><legend className="mb-2 font-semibold">Delivery address</legend>
-          <div><label className="label" htmlFor="fullName">Full name</label><input id="fullName" name="fullName" required minLength={2} autoComplete="name" className="input" /></div>
-          <div><label className="label" htmlFor="phone">Phone</label><input id="phone" name="phone" required inputMode="tel" autoComplete="tel" placeholder="08031234567" className="input" />{fieldErr.phone && <p role="alert" className="mt-1 text-sm text-accent">{fieldErr.phone}</p>}</div>
-          <div><label className="label" htmlFor="line1">Street address</label><input id="line1" name="line1" required minLength={3} autoComplete="street-address" className="input" /></div>
-          <div><label className="label" htmlFor="landmark">Landmark (helps the rider find you)</label><input id="landmark" name="landmark" className="input" placeholder="Opposite the filling station" /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label" htmlFor="state">State</label><select id="state" value={state} onChange={(e) => setState(e.target.value)} required className="input"><option value="">Select state</option>{NIGERIA_STATES.map((s) => <option key={s}>{s}</option>)}</select>{fieldErr.state && <p role="alert" className="mt-1 text-sm text-accent">{fieldErr.state}</p>}</div>
-            <div><label className="label" htmlFor="lga">Local government area</label>
-              {lgas ? <select id="lga" name="lga" required className="input" key={state}><option value="">Select LGA</option>{lgas.map((l) => <option key={l}>{l}</option>)}</select>
-                : <input id="lga" name="lga" required minLength={2} className="input" key={state} placeholder="Type your LGA" />}</div>
-          </div>
+        <fieldset className="space-y-3" key={saved?.id ?? "new"}><legend className="mb-2 font-semibold">Delivery address</legend>
+          {me && (me.addresses?.length ?? 0) > 0 && <div><label className="label" htmlFor="saved">Use a saved address</label><select id="saved" className="input" onChange={(e) => { const a = me.addresses.find((x) => x.id === e.target.value) ?? null; setSaved(a); setState(a?.state ?? ""); }}><option value="">Enter a new address</option>{me.addresses.map((a) => <option key={a.id} value={a.id}>{a.label || a.line1}, {a.lga}</option>)}</select></div>}
+          <div><label className="label" htmlFor="fullName">Full name</label><input id="fullName" name="fullName" required minLength={2} defaultValue={saved?.fullName ?? me?.user?.name} autoComplete="name" className="input" /></div>
+          <div><label className="label" htmlFor="phone">Phone</label><input id="phone" name="phone" required inputMode="tel" defaultValue={saved?.phone ?? me?.user?.phone} autoComplete="tel" placeholder="08031234567" className="input" />{fieldErr.phone && <p role="alert" className="mt-1 text-sm text-accent">{fieldErr.phone}</p>}</div>
+          <div><label className="label" htmlFor="line1">Street address</label><input id="line1" name="line1" required minLength={3} defaultValue={saved?.line1} autoComplete="street-address" className="input" /></div>
+          <div><label className="label" htmlFor="landmark">Landmark (helps the rider find you)</label><input id="landmark" name="landmark" defaultValue={saved?.landmark} className="input" placeholder="Opposite the filling station" /></div>
+          <StateLga key={saved?.id ?? "new"} state={saved?.state ?? state} lga={saved?.lga} onState={setState} />
+          {fieldErr.state && <p role="alert" className="mt-1 text-sm text-accent">{fieldErr.state}</p>}
         </fieldset>
         {quote?.isPreorder && (
           <div className="border border-ink bg-white p-4 text-sm"><p className="font-semibold">This is a pre-order</p>

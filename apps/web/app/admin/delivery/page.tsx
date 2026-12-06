@@ -1,6 +1,6 @@
 import { NIGERIA_STATES } from "@margzjin/shared";
 import { getStore } from "@/lib/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 import { saveDelivery } from "../actions";
 import { Notice } from "../Notice";
 

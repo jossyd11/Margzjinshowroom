@@ -5,6 +5,8 @@ import type { Store } from "./store";
 import type { PaymentProvider } from "./providers";
 import { AppError } from "./errors";
 import { sendEmail, orderEmail } from "./email";
+import { custKey } from "./orders";
+import { releaseHold } from "./drops";
 import { randomUUID } from "node:crypto";
 
 export async function saveProductAdmin(store: Store, actor: string, raw: unknown): Promise<Product> {
@@ -49,6 +51,12 @@ export async function updateOrderStatus(
     if ((to === "cancelled" || to === "refunded") && (from === "paid" || from === "processing")) {
       const seen = new Map<string, Product>();
       for (const l of o.lines) {
+        if (l.dropId) {
+          const d = await tx.getDrop(l.dropId);
+          if (d) { d.unitsLeft += l.qty; const k = custKey(o.customer.email); d.perCustomer[k] = Math.max(0, (d.perCustomer[k] ?? 0) - l.qty); tx.putDrop(d); }
+          tx.addMovement({ id: randomUUID(), sku: l.sku, productId: l.productId, delta: l.qty, reason: `restock:${to}`, orderId: o.id, at: t });
+          continue;
+        }
         let p = seen.get(l.productId) ?? (await tx.getProduct(l.productId));
         if (!p) continue; seen.set(p.id, p);
         if (l.preorder && p.preorder) p.preorder.sold = Math.max(0, p.preorder.sold - l.qty);
@@ -57,6 +65,7 @@ export async function updateOrderStatus(
       }
       for (const p of seen.values()) tx.putProduct(p);
     }
+    if (from === "pending" && to === "cancelled") await releaseHold(tx, o);
     o.status = to; o.updatedAt = t;
     if (extra.tracking) o.tracking = extra.tracking;
     o.history.push({ status: to, at: t, by: actor, ...(extra.note ? { note: extra.note } : {}) });
@@ -88,10 +97,4 @@ export async function clearFlags(store: Store, actor: string, orderId: string) {
     o.flags = []; o.history.push({ status: o.status, at: new Date().toISOString(), by: actor, note: "Flags reviewed and cleared" }); tx.putOrder(o);
   });
   await store.addAudit({ actor, action: "order.clear_flags", target: orderId });
-}
-
-export async function subscribeNewsletter(store: Store, email: string, source: string) {
-  const e = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 200) throw new AppError("invalid_input", "Enter a valid email address");
-  return store.addSubscriber({ email: e, consent: true, source, createdAt: new Date().toISOString() });
 }

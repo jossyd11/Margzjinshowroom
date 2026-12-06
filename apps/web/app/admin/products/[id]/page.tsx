@@ -2,7 +2,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { CATEGORIES, PRODUCT_STATUSES, formatNaira } from "@margzjin/shared";
 import { getStore } from "@/lib/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 import { imageUrl } from "@/lib/format";
 import { saveProduct, addImage, imageOp } from "../../actions";
 import { Notice } from "../../Notice";
@@ -17,7 +17,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
   const colors = [...new Set(p.variants.map((v) => v.color))];
   const images = [{ ...p.mainImage, main: true }, ...p.gallery.map((g) => ({ ...g, main: false }))];
   return (
-    <div className="space-y-8"><h1 className="font-display text-3xl">{p.name}</h1><Notice ok={ok} err={err} />
+    <div className="space-y-8"><div className="flex items-center justify-between"><h1 className="font-display text-3xl">{p.name}</h1><a className="underline" href={`/admin/products/${p.id}/models`}>3D models ({p.models.length})</a></div><Notice ok={ok} err={err} />
       <form action={saveProduct} className="space-y-6"><input type="hidden" name="id" value={p.id} />
         <section className="grid gap-3 md:grid-cols-2">
           <div className="md:col-span-2"><label className="label" htmlFor="name">Name</label><input id="name" name="name" defaultValue={p.name} required className="input" /></div>
@@ -36,6 +36,8 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
               <td><input name={`v${i}_end`} type="datetime-local" defaultValue={local(v.saleEndsAt)} className="input" aria-label={`${v.sku} sale end`} /></td>
               <td><input name={`v${i}_stock`} type="number" min={0} defaultValue={v.stock} className="input !w-20" aria-label={`${v.sku} stock`} /></td></tr>)}</tbody></table></div>
         </section>
+        <section><h2 className="mb-1 font-semibold">Size guide</h2><p className="mb-2 text-xs text-muted">Comma-separated. First line is the header. Take measurements from the real pattern, not the 3D model.</p>
+          <textarea name="sizeChart" rows={5} className="input font-mono" placeholder={"Size, Waist, Hip, Rise, Inseam, Leg opening\nM, 76, 108, 30, 78, 24"} defaultValue={p.sizeChart ? [p.sizeChart.columns.join(", "), ...p.sizeChart.rows.map((r) => r.join(", "))].join("\n") : ""} /></section>
         <section className="grid gap-3 md:grid-cols-3"><h2 className="font-semibold md:col-span-3">Pre-order (use with status "preorder")</h2>
           <div><label className="label" htmlFor="preCap">Cap (units)</label><input id="preCap" name="preCap" type="number" min={0} defaultValue={p.preorder?.cap ?? ""} className="input" /></div>
           <div><label className="label" htmlFor="preShip">Ship date</label><input id="preShip" name="preShip" type="datetime-local" defaultValue={local(p.preorder?.shipDate)} className="input" /></div>

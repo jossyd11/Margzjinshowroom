@@ -1,4 +1,4 @@
-import type { Order, Product, Coupon, Subscriber } from "@margzjin/shared";
+import type { Order, Product, Coupon, Subscriber, Drop, Flags, UserProfile, SavedAddress } from "@margzjin/shared";
 
 export interface Movement { id: string; sku: string; productId: string; delta: number; reason: string; orderId?: string; at: string }
 export interface AuditEntry { id: string; at: string; actor: string; action: string; target: string; detail?: unknown }
@@ -8,9 +8,11 @@ export interface Tx {
   getOrder(id: string): Promise<Order | undefined>;
   getProduct(id: string): Promise<Product | undefined>;
   getCoupon(code: string): Promise<Coupon | undefined>;
+  getDrop(id: string): Promise<Drop | undefined>;
   putOrder(o: Order): void;
   putProduct(p: Product): void;
   putCoupon(c: Coupon): void;
+  putDrop(d: Drop): void;
   addMovement(m: Movement): void;
 }
 
@@ -31,5 +33,28 @@ export interface Store {
   addAudit(e: Omit<AuditEntry, "id" | "at">): Promise<void>;
   listAudit(limit?: number): Promise<AuditEntry[]>;
   addSubscriber(s: Subscriber): Promise<{ created: boolean }>;
+  unsubscribe(email: string): Promise<boolean>;
   listSubscribers(): Promise<Subscriber[]>;
+  // drops
+  listDrops(): Promise<Drop[]>;
+  getDrop(id: string): Promise<Drop | undefined>;
+  getDropByProduct(productId: string): Promise<Drop | undefined>;
+  saveDrop(d: Drop): Promise<void>;
+  addDropNotify(dropId: string, email: string): Promise<{ created: boolean }>;
+  listDropNotify(dropId: string): Promise<string[]>;
+  // feature flags (kill switches)
+  getFlags(): Promise<Flags>;
+  setFlags(f: Flags): Promise<void>;
+  // accounts
+  getUser(uid: string): Promise<UserProfile | undefined>;
+  getUserByEmail(email: string): Promise<UserProfile | undefined>;
+  saveUser(u: UserProfile): Promise<void>;
+  /** removes profile and saved addresses; orders are kept for accounting but detached from the account */
+  deleteUser(uid: string): Promise<void>;
+  listAddresses(uid: string): Promise<SavedAddress[]>;
+  saveAddress(uid: string, a: SavedAddress): Promise<void>;
+  deleteAddress(uid: string, id: string): Promise<void>;
+  listOrdersByUid(uid: string): Promise<Order[]>;
+  /** attach guest orders placed with this email to the account (only call for verified emails) */
+  claimOrders(email: string, uid: string): Promise<number>;
 }

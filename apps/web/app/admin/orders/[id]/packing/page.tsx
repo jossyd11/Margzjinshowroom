@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getStore } from "@/lib/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Packing({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();

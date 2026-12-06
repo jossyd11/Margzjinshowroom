@@ -1,5 +1,5 @@
 import { getStore } from "@/lib/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 export default async function Audit() {
   await requireAdmin();

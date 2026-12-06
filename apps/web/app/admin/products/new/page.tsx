@@ -1,5 +1,5 @@
 import { CATEGORIES } from "@margzjin/shared";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 import { createProduct } from "../../actions";
 import { Notice } from "../../Notice";
 

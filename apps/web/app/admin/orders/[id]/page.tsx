@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TRANSITIONS, formatNaira } from "@margzjin/shared";
 import { getStore } from "@/lib/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 import { changeStatus, refund, reviewFlags } from "../../actions";
 import { Notice } from "../../Notice";
@@ -33,10 +33,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <section className="space-y-3 border border-line bg-white p-4"><h2 className="font-semibold">Change status</h2>
           {next.map((to) => (
             <form key={to} action={changeStatus} className="flex flex-wrap items-end gap-2"><input type="hidden" name="id" value={o.id} /><input type="hidden" name="to" value={to} />
-              {to === "shipped" && <><div><label className="label">Courier</label><input name="carrier" required defaultValue={o.tracking?.carrier} className="input" /></div><div><label className="label">Tracking number</label><input name="number" required defaultValue={o.tracking?.number} className="input" /></div><div><label className="label">Tracking URL (optional)</label><input name="url" type="url" className="input" /></div></>}
-              <div><label className="label">Note (optional)</label><input name="note" className="input" /></div><button className="btn capitalize">Mark {to}</button></form>))}
+              {to === "shipped" && <><div><label className="label" htmlFor="carrier">Courier</label><input id="carrier" name="carrier" required defaultValue={o.tracking?.carrier} className="input" /></div><div><label className="label" htmlFor="number">Tracking number</label><input id="number" name="number" required defaultValue={o.tracking?.number} className="input" /></div><div><label className="label" htmlFor="url">Tracking URL (optional)</label><input id="url" name="url" type="url" className="input" /></div></>}
+              <div><label className="label" htmlFor={`note-${to}`}>Note (optional)</label><input id={`note-${to}`} name="note" className="input" /></div><button className="btn capitalize">Mark {to}</button></form>))}
         </section>)}
-      {canRefund && <form action={refund} className="flex flex-wrap items-end gap-2 border border-line bg-white p-4"><input type="hidden" name="id" value={o.id} /><div><label className="label">Refund note</label><input name="note" className="input" /></div><button className="btn btn-outline">Refund order</button><p className="w-full text-xs text-muted">Remita refunds are done in the Remita dashboard; this records it and restocks unshipped items.</p></form>}
+      {canRefund && <form action={refund} className="flex flex-wrap items-end gap-2 border border-line bg-white p-4"><input type="hidden" name="id" value={o.id} /><div><label className="label" htmlFor="refund-note">Refund note</label><input id="refund-note" name="note" className="input" /></div><button className="btn btn-outline">Refund order</button><p className="w-full text-xs text-muted">Remita refunds are done in the Remita dashboard; this records it and restocks unshipped items.</p></form>}
       <section className="grid gap-6 md:grid-cols-2">
         <div className="border border-line bg-white p-4 text-sm"><h2 className="font-semibold">Payment attempts</h2>{o.attempts.length === 0 && <p className="text-muted">None</p>}
           <ul className="mt-2 space-y-2">{o.attempts.map((a) => <li key={a.id}><b className="capitalize">{a.status}</b> via {a.provider} · {formatNaira(a.amount)}<br /><span className="text-muted">ref {a.reference}{a.rrr ? ` · RRR ${a.rrr}` : ""}</span></li>)}</ul></div>

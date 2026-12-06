@@ -36,7 +36,11 @@ export function seedProducts(): Product[] {
     colorImages: { Olive: ["olive"], Grey: ["grey"], Camel: ["camel"] },
     colorHex: { Olive: "#6b7345", Grey: "#a5aaa5", Camel: "#9a6a2a" },
     variants: variants(["Olive", "Grey", "Camel"], 2500000, 2000000, "2027-01-31T23:59:59.000Z"),
-    createdAt: NOW, updatedAt: NOW,
+    models: [{
+      id: "placeholder", glbPath: "models/placeholder-jogger.glb", sizeBytes: 3532, triangles: 36, cameraOrbit: "25deg 75deg 105%", autoRotate: true,
+      poster: img("olive", "jogger-olive.jpg", "Olive relaxed fleece jogger", "Olive"), hotspots: [{ label: "Waistband", position: "0m 0.5m 0.17m", normal: "0 0 1" }],
+      variantNames: ["Olive", "Grey", "Camel"], variantMap: { Olive: "Olive", Grey: "Grey", Camel: "Camel" }, styleModels: [], placeholder: true,
+    }], createdAt: NOW, updatedAt: NOW,
   };
   const tiedye: Product = {
     id: "tie-dye-fleece-jogger", slug: "tie-dye-fleece-jogger", name: "Tie-Dye Fleece Jogger",
@@ -48,7 +52,7 @@ export function seedProducts(): Product[] {
     colorImages: { "Pink Tie-Dye": ["pink"] }, colorHex: { "Pink Tie-Dye": "#e0568a" },
     variants: variants(["Pink Tie-Dye"], 2800000),
     preorder: { cap: 30, sold: 0, shipDate: "2027-01-20T00:00:00.000Z", policy: "Pre-orders ship on the date shown. If we are delayed we will email you, and you can cancel for a full refund." },
-    createdAt: NOW, updatedAt: NOW,
+    models: [], createdAt: NOW, updatedAt: NOW,
   };
   return [jogger, tiedye];
 }

@@ -3,7 +3,7 @@ import path from "node:path";
 
 const config: NextConfig = {
   transpilePackages: ["@margzjin/shared", "@margzjin/core"],
-  serverExternalPackages: ["firebase-admin", "sharp"],
+  serverExternalPackages: ["firebase-admin", "sharp", "gltf-validator"],
   outputFileTracingRoot: path.join(__dirname, "../.."),
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },

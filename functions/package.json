@@ -1,6 +1,23 @@
 {
-  "name": "functions", "private": true, "main": "lib/index.js", "engines": { "node": "22" },
-  "scripts": { "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --outfile=lib/index.js --external:firebase-admin --external:firebase-functions", "typecheck": "tsc -p ." },
-  "dependencies": { "firebase-admin": "^14.5.1", "firebase-functions": "^7.4.0" },
-  "devDependencies": { "@margzjin/core": "*", "@margzjin/shared": "*", "esbuild": "^0.28.2", "typescript": "^5.9.0" }
+  "name": "functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --outfile=lib/index.js --external:firebase-admin --external:firebase-functions",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0",
+    "@google-cloud/firestore": "^9.4.1"
+  },
+  "devDependencies": {
+    "@margzjin/core": "*",
+    "@margzjin/shared": "*",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0"
+  }
 }

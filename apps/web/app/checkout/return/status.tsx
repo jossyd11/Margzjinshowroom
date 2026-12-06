@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/components/cart";
+import { trackOnce } from "@/lib/analytics";
 
-type R = { status: string; result: string; orderId: string };
+type R = { status: string; result: string; orderId: string; total?: number; items?: number; guest?: boolean; email?: string };
 export function ReturnStatus({ orderId, rrr }: { orderId?: string; rrr?: string }) {
   const [r, setR] = useState<R>();
   const [err, setErr] = useState<string>();
@@ -18,6 +19,7 @@ export function ReturnStatus({ orderId, rrr }: { orderId?: string; rrr?: string 
         const j = await res.json(); if (!live) return;
         if (!res.ok) { setErr(j.error ?? "Could not check your payment"); return; }
         setR(j); if (j.status !== "pending" && j.result !== "failed") clear();
+        if (j.total != null && (j.status === "paid" || j.result === "already_paid")) trackOnce(`purchase-${j.orderId}`, "purchase", { transaction_id: j.orderId, value: j.total / 100, currency: "NGN", items: j.items });
         if (j.result === "pending" && tries < 6) setTimeout(() => live && setTries((t) => t + 1), 4000);
       } catch { if (live) setErr("Network problem while checking your payment. Your order is safe; refresh to check again."); }
     })();
@@ -36,6 +38,7 @@ export function ReturnStatus({ orderId, rrr }: { orderId?: string; rrr?: string 
         : r.result === "flagged" ? <><h1 className="font-display text-3xl">We're reviewing your payment</h1><p className="text-muted">Order {id} needs a quick manual check. We'll email you soon. Keep your payment receipt handy.</p></>
         : <><h1 className="font-display text-3xl">Waiting for confirmation</h1><p className="text-muted">Order {id} is awaiting confirmation from Remita. If you've paid, you'll get an email as soon as it's confirmed, even if you leave this page.</p><button className="btn btn-outline" onClick={() => setTries((t) => t + 1)}>Check again</button></>}
       {id && !err && <p><Link className="underline" href="/orders/track">Track this order</Link></p>}
+      {paid && r?.guest && <p className="border border-line bg-white p-3 text-sm">Want faster checkout and order history? <Link className="font-semibold underline" href="/account/signup?next=/account">Create an account</Link> with {r.email ?? "your email"}.</p>}
       <p><Link className="underline" href="/shop">Continue shopping</Link></p>
     </div>
   );

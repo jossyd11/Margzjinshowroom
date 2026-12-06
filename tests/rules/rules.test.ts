@@ -76,6 +76,14 @@ describe("firestore rules", () => {
     await assertFails(updateDoc(doc(user("alice"), "users/alice"), { admin: true }));
     await assertFails(updateDoc(doc(user("bob"), "users/alice"), { name: "x" }));
   });
+  it("drops are public to read, writable only by admins; notify list and flags are protected", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), "drops/d1"), { unitsLeft: 3 }); await setDoc(doc(ctx.firestore(), "dropNotify/x"), { email: "a@b.c" }); });
+    await assertSucceeds(getDoc(doc(anon(), "drops/d1")));
+    await assertFails(updateDoc(doc(user("alice"), "drops/d1"), { unitsLeft: 999 }));
+    await assertSucceeds(updateDoc(doc(admin(), "drops/d1"), { totalUnits: 10 })); // admin console may edit drop settings
+    await assertFails(getDoc(doc(anon(), "dropNotify/x"))); await assertFails(getDoc(doc(admin(), "dropNotify/x")));
+    await assertFails(setDoc(doc(user("alice"), "config/flags"), { drops: true }));
+  });
   it("unknown collections are denied", async () => {
     await assertFails(getDoc(doc(admin(), "secrets/x")));
   });

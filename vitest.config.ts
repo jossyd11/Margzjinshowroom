@@ -1,4 +1,4 @@
 import { defineConfig } from "vitest/config";
 export default defineConfig({
-  test: { include: ["packages/**/*.test.ts", "functions/**/*.test.ts"], environment: "node" },
+  test: { include: ["packages/**/*.test.ts", "functions/**/*.test.ts"], environment: "node", fileParallelism: false },
 });

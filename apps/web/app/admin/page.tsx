@@ -1,6 +1,6 @@
 import { formatNaira } from "@margzjin/shared";
 import { getStore } from "@/lib/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function Dashboard() {
   await requireAdmin();
