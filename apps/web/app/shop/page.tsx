@@ -10,7 +10,10 @@ export const metadata: Metadata = { title: "Shop" };
 export default async function Shop({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { category, q, sort, color, size, max } = sp;
-  let list = (await (await getStore()).listProducts()).filter((p) => p.status === "published" || p.status === "preorder");
+  let list = await getStore()
+    .then((s) => s.listProducts())
+    .then((ps) => ps.filter((p) => p.status === "published" || p.status === "preorder"))
+    .catch(() => [] as Awaited<ReturnType<Awaited<ReturnType<typeof getStore>>["listProducts"]>>);
   if (category) list = list.filter((p) => p.category === category);
   if (q) { const n = q.toLowerCase(); list = list.filter((p) => `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(n)); }
   if (color) list = list.filter((p) => p.variants.some((v) => v.color === color));
@@ -20,7 +23,10 @@ export default async function Shop({ searchParams }: { searchParams: Promise<Rec
   if (sort === "price-asc") list.sort((a, b) => price(a) - price(b));
   else if (sort === "price-desc") list.sort((a, b) => price(b) - price(a));
   else list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const all = (await (await getStore()).listProducts()).filter((p) => p.status === "published" || p.status === "preorder");
+  const all = await getStore()
+    .then((s) => s.listProducts())
+    .then((ps) => ps.filter((p) => p.status === "published" || p.status === "preorder"))
+    .catch(() => [] as typeof list);
   const colors = [...new Set(all.flatMap((p) => p.variants.map((v) => v.color)))];
   return (
     <div className="space-y-6">

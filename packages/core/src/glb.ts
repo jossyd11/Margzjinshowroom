@@ -54,12 +54,18 @@ export function matchVariants(variantNames: string[], colors: string[]) {
 /**
  * Full glTF validity check with the Khronos validator. Returns only real errors (severity 0), so a model that
  * looks fine to our quick inspection but would fail in the viewer is rejected at upload time.
+ * Returns an empty array when gltf-validator is unavailable (e.g. Netlify Lambda).
  */
 export async function validateGlbDeep(buf: Uint8Array): Promise<string[]> {
-  // @ts-ignore gltf-validator ships no type declarations
-  const mod: any = await import("gltf-validator");
-  const v = mod.default ?? mod;
-  const r = await v.validateBytes(new Uint8Array(buf), { maxIssues: 20, ignoredIssues: ["UNUSED_OBJECT", "UNSUPPORTED_EXTENSION"] });
-  return (r.issues.messages as { severity: number; code: string; pointer: string; message: string }[])
-    .filter((m) => m.severity === 0).slice(0, 5).map((m) => `${m.code} at ${m.pointer}: ${m.message}`);
+  try {
+    // @ts-ignore gltf-validator ships no type declarations
+    const mod: any = await import("gltf-validator");
+    const v = mod.default ?? mod;
+    const r = await v.validateBytes(new Uint8Array(buf), { maxIssues: 20, ignoredIssues: ["UNUSED_OBJECT", "UNSUPPORTED_EXTENSION"] });
+    return (r.issues.messages as { severity: number; code: string; pointer: string; message: string }[])
+      .filter((m) => m.severity === 0).slice(0, 5).map((m) => `${m.code} at ${m.pointer}: ${m.message}`);
+  } catch {
+    // Native addon unavailable (serverless). The quick structural check in inspectGlb() still runs.
+    return [];
+  }
 }

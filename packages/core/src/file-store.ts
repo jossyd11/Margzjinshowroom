@@ -28,12 +28,27 @@ export class FileStore implements Store {
     catch {
       // On Netlify (and other serverless envs) the data dir is /tmp which starts empty.
       // If we shipped a pre-seeded store.json at build time (scripts/seed-preview.mjs), use it.
-      let d: Data;
-      const bundled = path.resolve(process.cwd(), "public/_data/store.json");
-      try {
-        d = JSON.parse(await fs.readFile(bundled, "utf8")) as Data;
-        d.drops ??= []; d.dropNotify ??= []; d.flags ??= { ...DEFAULT_FLAGS }; d.users ??= []; d.addresses ??= [];
-      } catch {
+      // __dirname here is the compiled function directory; the Next.js / Netlify bundler places
+      // static files relative to the server root. We try several known locations.
+      let d: Data | undefined;
+      const candidates = [
+        path.resolve(process.cwd(), "public/_data/store.json"),
+        path.resolve(__dirname, "../../../../public/_data/store.json"),
+        path.resolve(__dirname, "../../../public/_data/store.json"),
+        path.resolve(__dirname, "../../public/_data/store.json"),
+        path.resolve(__dirname, "../public/_data/store.json"),
+        "/var/task/public/_data/store.json",
+        "/var/task/apps/web/public/_data/store.json",
+      ];
+      for (const p of candidates) {
+        try {
+          const parsed = JSON.parse(await fs.readFile(p, "utf8")) as Data;
+          parsed.drops ??= []; parsed.dropNotify ??= []; parsed.flags ??= { ...DEFAULT_FLAGS }; parsed.users ??= []; parsed.addresses ??= [];
+          d = parsed;
+          break;
+        } catch { /* try next */ }
+      }
+      if (!d) {
         d = { products: seedProducts(), orders: [], coupons: seedCoupons(), subscribers: [], audit: [], movements: [], deliveryFees: { ...DEFAULT_DELIVERY_FEES }, drops: [], dropNotify: [], flags: { ...DEFAULT_FLAGS }, users: [], addresses: [] };
       }
       await this.save(d);
