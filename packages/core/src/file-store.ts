@@ -26,7 +26,16 @@ export class FileStore implements Store {
       return d;
     }
     catch {
-      const d: Data = { products: seedProducts(), orders: [], coupons: seedCoupons(), subscribers: [], audit: [], movements: [], deliveryFees: { ...DEFAULT_DELIVERY_FEES }, drops: [], dropNotify: [], flags: { ...DEFAULT_FLAGS }, users: [], addresses: [] };
+      // On Netlify (and other serverless envs) the data dir is /tmp which starts empty.
+      // If we shipped a pre-seeded store.json at build time (scripts/seed-preview.mjs), use it.
+      let d: Data;
+      const bundled = path.resolve(process.cwd(), "public/_data/store.json");
+      try {
+        d = JSON.parse(await fs.readFile(bundled, "utf8")) as Data;
+        d.drops ??= []; d.dropNotify ??= []; d.flags ??= { ...DEFAULT_FLAGS }; d.users ??= []; d.addresses ??= [];
+      } catch {
+        d = { products: seedProducts(), orders: [], coupons: seedCoupons(), subscribers: [], audit: [], movements: [], deliveryFees: { ...DEFAULT_DELIVERY_FEES }, drops: [], dropNotify: [], flags: { ...DEFAULT_FLAGS }, users: [], addresses: [] };
+      }
       await this.save(d);
       return d;
     }

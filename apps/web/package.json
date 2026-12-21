@@ -13,6 +13,7 @@
     "@google/model-viewer": "^4.4.0",
     "@margzjin/core": "*",
     "@margzjin/shared": "*",
+    "@netlify/plugin-nextjs": "^5.16.13",
     "firebase": "^13.4.0",
     "next": "^16.5.0",
     "react": "^19.3.1",

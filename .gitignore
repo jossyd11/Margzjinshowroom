@@ -1,7 +1,9 @@
 node_modules
 .next
 .data
-lib
+# Note: apps/web/lib/ contains source files and must NOT be gitignored.
+# The /lib rule below (without a path prefix) only applies to top-level.
+/lib
 *.log
 .env
 .env.local

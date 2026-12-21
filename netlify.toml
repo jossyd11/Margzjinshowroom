@@ -1,0 +1,80 @@
+[build]
+  base    = "."
+  command = "npm install && node scripts/seed-preview.mjs && NEXT_PUBLIC_SITE_URL=$URL npm run build -w apps/web"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS    = "--legacy-peer-deps"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# ---------------------------------------------------------------------------
+# Preview / branch-deploy environment variables
+# These are non-secret defaults for preview builds (Netlify preview deploys
+# don't have access to production secrets).  Override anything sensitive in
+# Netlify's UI under Site settings → Environment variables.
+# ---------------------------------------------------------------------------
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_APP_ENV           = "staging"
+  # DATA_DIR points to ephemeral /tmp; the FileStore bootstraps from public/_data/store.json
+  DATA_DIR                      = "/tmp/mzdata"
+  AUTH_MODE                     = "local"
+  STORE                         = "file"
+  PAYMENT_PROVIDER              = "mock"
+  SESSION_SECRET                = "preview-session-secret-change-in-prod"
+  CRON_SHARED_SECRET            = "preview-cron-secret"
+  ADMIN_BOOTSTRAP_EMAIL         = "admin@margzjin.test"
+  NEXT_PUBLIC_FIREBASE_API_KEY            = "AIzaSyCBSJSnCAlgsP3929ZCQ6gdblO2xOb177c"
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN        = "margzjin-dev.firebaseapp.com"
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID         = "margzjin-dev"
+  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET     = "margzjin-dev.firebasestorage.app"
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID = "809505081430"
+  NEXT_PUBLIC_FIREBASE_APP_ID             = "1:809505081430:web:47ccac94abd87348d413f7"
+  NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID     = "G-XHET4CPW4D"
+  NEXT_PUBLIC_FIREBASE_DATABASE_URL       = "https://margzjin-dev-default-rtdb.europe-west1.firebasedatabase.app"
+
+[context.branch-deploy.environment]
+  NEXT_PUBLIC_APP_ENV = "staging"
+  DATA_DIR            = "/tmp/mzdata"
+  AUTH_MODE           = "local"
+  STORE               = "file"
+  PAYMENT_PROVIDER    = "mock"
+  SESSION_SECRET      = "preview-session-secret-change-in-prod"
+  CRON_SHARED_SECRET  = "preview-cron-secret"
+  ADMIN_BOOTSTRAP_EMAIL = "admin@margzjin.test"
+
+# Netlify Edge / serverless: Next.js SSR pages run as Netlify Functions.
+# The file-based store writes to /tmp which is ephemeral on serverless —
+# state resets between cold starts.  Good enough for a preview; use
+# STORE=firestore for staging/production.
+[functions]
+  node_bundler = "nft"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options   = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy   = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/products/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[redirects]]
+  from   = "/api/health"
+  to     = "/api/health"
+  status = 200
