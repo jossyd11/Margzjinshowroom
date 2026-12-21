@@ -1,0 +1,19 @@
+name: Deploy staging
+on: { push: { branches: [main] } }
+permissions: { contents: read, id-token: write }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm test && npm run build -w functions
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - name: Deploy rules, indexes and functions (no JSON keys; Workload Identity)
+        run: npx firebase deploy --only firestore,database,storage,functions --project margzjin-staging --non-interactive
+      # Web hosting (Vercel or Firebase Hosting) is deployed by its own integration; set the staging env vars there.

@@ -1,0 +1,86 @@
+[build]
+  base    = "."
+  command = "npm install && node scripts/seed-preview.mjs && NEXT_PUBLIC_SITE_URL=$URL npm run build -w apps/web"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS    = "--legacy-peer-deps"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# ---------------------------------------------------------------------------
+# Variables that apply to EVERY deploy context (overridden per-context below).
+# ---------------------------------------------------------------------------
+[build.environment]
+  NODE_VERSION              = "22"
+  NPM_FLAGS                 = "--legacy-peer-deps"
+  NEXT_PUBLIC_APP_ENV       = "staging"
+  NEXT_PUBLIC_FIREBASE_API_KEY             = "AIzaSyCBSJSnCAlgsP3929ZCQ6gdblO2xOb177c"
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN         = "margzjin-dev.firebaseapp.com"
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID          = "margzjin-dev"
+  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET      = "margzjin-dev.firebasestorage.app"
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID = "809505081430"
+  NEXT_PUBLIC_FIREBASE_APP_ID              = "1:809505081430:web:47ccac94abd87348d413f7"
+  NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID      = "G-XHET4CPW4D"
+  NEXT_PUBLIC_FIREBASE_DATABASE_URL        = "https://margzjin-dev-default-rtdb.europe-west1.firebasedatabase.app"
+
+# ---------------------------------------------------------------------------
+# Runtime environment variables for preview / branch deploys.
+# Set secrets (SESSION_SECRET etc.) in the Netlify UI; these are safe defaults
+# for a demo — no payment keys or customer data live here.
+# ---------------------------------------------------------------------------
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_APP_ENV   = "staging"
+  DATA_DIR              = "/tmp/mzdata"
+  AUTH_MODE             = "local"
+  STORE                 = "file"
+  PAYMENT_PROVIDER      = "mock"
+  SESSION_SECRET        = "preview-session-secret-32chars!!"
+  CRON_SHARED_SECRET    = "preview-cron-secret-32chars!!!"
+  ADMIN_BOOTSTRAP_EMAIL = "admin@margzjin.test"
+
+[context.branch-deploy.environment]
+  NEXT_PUBLIC_APP_ENV   = "staging"
+  DATA_DIR              = "/tmp/mzdata"
+  AUTH_MODE             = "local"
+  STORE                 = "file"
+  PAYMENT_PROVIDER      = "mock"
+  SESSION_SECRET        = "preview-session-secret-32chars!!"
+  CRON_SHARED_SECRET    = "preview-cron-secret-32chars!!!"
+  ADMIN_BOOTSTRAP_EMAIL = "admin@margzjin.test"
+
+# ---------------------------------------------------------------------------
+# Netlify Functions: use the NFT bundler so Next.js server components and
+# route handlers are bundled as individual Lambdas.
+# sharp and gltf-validator use native addons; mark them as external so the
+# bundler doesn't try to inline them. The app handles their absence gracefully
+# (see lib/uploads.ts and packages/core/src/glb.ts).
+# ---------------------------------------------------------------------------
+[functions]
+  node_bundler = "nft"
+  external_node_modules = ["sharp", "gltf-validator", "firebase-admin"]
+  included_files = ["apps/web/public/_data/store.json"]
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options        = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy        = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/products/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

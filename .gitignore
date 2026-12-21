@@ -1,0 +1,23 @@
+node_modules
+.next
+.data
+# Note: apps/web/lib/ contains source files and must NOT be gitignored.
+# The /lib rule below (without a path prefix) only applies to top-level.
+/lib
+*.log
+.env
+.env.local
+.env.*.local
+functions/.env.local
+.firebase
+firebase-debug.log
+*.tsbuildinfo
+next-env.d.ts
+.data-smoke
+.smoke*
+*-debug.log
+.data-*
+test-results
+playwright-report
+.pw
+.cfg
